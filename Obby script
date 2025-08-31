@@ -1,0 +1,139 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+
+local ScreenGui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+ScreenGui.ResetOnSpawn = false
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0,80,0,80)
+Main.Position = UDim2.new(0.05,0,0.1,0)
+Main.BackgroundColor3 = Color3.fromRGB(50,50,50)
+Main.Active = true
+Main.Parent = ScreenGui
+
+local Corner = Instance.new("UICorner", Main)
+Corner.CornerRadius = UDim.new(0,12)
+
+local Btn = Instance.new("TextButton", Main)
+Btn.Size = UDim2.new(1,0,1,0)
+Btn.Text = "Menu"
+Btn.BackgroundTransparency = 1
+Btn.TextColor3 = Color3.new(1,1,1)
+
+local Menu = Instance.new("Frame", Main)
+Menu.Size = UDim2.new(0,120,0,150)
+Menu.Position = UDim2.new(1.1,0,0,0)
+Menu.BackgroundColor3 = Color3.fromRGB(40,40,40)
+Menu.Visible = false
+local MenuCorner = Instance.new("UICorner", Menu)
+MenuCorner.CornerRadius = UDim.new(0,12)
+
+local FlyBtn = Instance.new("TextButton", Menu)
+FlyBtn.Size = UDim2.new(1,-10,0,40)
+FlyBtn.Position = UDim2.new(0,5,0,5)
+FlyBtn.Text = "Voo"
+
+local JumpBtn = Instance.new("TextButton", Menu)
+JumpBtn.Size = UDim2.new(1,-10,0,40)
+JumpBtn.Position = UDim2.new(0,5,0,50)
+JumpBtn.Text = "Pulo Inf"
+
+local WallBtn = Instance.new("TextButton", Menu)
+WallBtn.Size = UDim2.new(1,-10,0,40)
+WallBtn.Position = UDim2.new(0,5,0,95)
+WallBtn.Text = "WallHack"
+
+Btn.MouseButton1Click:Connect(function()
+	Menu.Visible = not Menu.Visible
+end)
+
+local dragging = false
+local dragInput, dragStart, startPos
+local function update(input)
+	local delta = input.Position - dragStart
+	Main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+Main.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragStart = input.Position
+		startPos = Main.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then dragging = false end
+		end)
+	end
+end)
+Main.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement then dragInput = input end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then update(input) end
+end)
+
+local infJump = false
+JumpBtn.MouseButton1Click:Connect(function()
+	infJump = not infJump
+	JumpBtn.Text = infJump and "Desativar Pulo" or "Pulo Inf"
+end)
+UserInputService.JumpRequest:Connect(function()
+	if infJump then
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+	end
+end)
+
+local flying = false
+local flyConn, gyro, vel
+FlyBtn.MouseButton1Click:Connect(function()
+	flying = not flying
+	FlyBtn.Text = flying and "Desativar Voo" or "Voo"
+	local hrp = char:WaitForChild("HumanoidRootPart")
+	if flying then
+		gyro = Instance.new("BodyGyro", hrp)
+		gyro.MaxTorque = Vector3.new(9e9,9e9,9e9)
+		gyro.P = 3000
+
+		vel = Instance.new("BodyVelocity", hrp)
+		vel.MaxForce = Vector3.new(9e9,9e9,9e9)
+		vel.Velocity = Vector3.new(0,0,0)
+
+		flyConn = RunService.RenderStepped:Connect(function()
+			local cam = workspace.CurrentCamera
+			local dir = Vector3.new(0,0,0)
+			local speed = 50
+			if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0,1,0) end
+			if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir + Vector3.new(0,-1,0) end
+			if dir.Magnitude > 0 then
+				vel.Velocity = dir.Unit * speed
+				gyro.CFrame = CFrame.new(hrp.Position, hrp.Position + dir)
+			else
+				vel.Velocity = Vector3.new(0,0,0)
+			end
+		end)
+	else
+		if flyConn then flyConn:Disconnect() flyConn=nil end
+		if gyro then gyro:Destroy() end
+		if vel then vel:Destroy() end
+	end
+end)
+
+local wallActive = false
+WallBtn.MouseButton1Click:Connect(function()
+	wallActive = not wallActive
+	WallBtn.Text = wallActive and "WallHack ON" or "WallHack"
+	for _, part in pairs(Workspace:GetDescendants()) do
+		if part:IsA("BasePart") and part.CanCollide and part.Name ~= "HumanoidRootPart" then
+			part.Transparency = wallActive and 0.5 or 0
+			part.CanCollide = not wallActive
+		end
+	end
+end)
